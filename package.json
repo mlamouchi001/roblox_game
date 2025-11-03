@@ -1,0 +1,15 @@
+{
+  "name": "brainrot-battles",
+  "version": "1.0.0",
+  "description": "Un jeu de combat Brain Rot sur Roblox avec système de transformation et attaques personnalisées",
+  "scripts": {
+    "build": "rojo build -o game.rbxl",
+    "serve": "rojo serve"
+  },
+  "keywords": ["roblox", "game", "combat", "brainrot"],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "rojo": "^7.3.0"
+  }
+}

@@ -1,0 +1,97 @@
+name: Deploy to Roblox
+
+on:
+  push:
+    branches:
+      - main
+      - master
+      - 'claude/**'
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build Game
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Setup Aftman
+        uses: ok-nick/setup-aftman@v0.4.1
+        with:
+          version: 'v0.2.7'
+
+      - name: Install Rojo
+        run: |
+          mkdir -p ~/.aftman/bin
+          curl -L https://github.com/rojo-rbx/rojo/releases/latest/download/rojo-linux-x86_64.zip -o rojo.zip
+          unzip rojo.zip -d ~/.aftman/bin
+          chmod +x ~/.aftman/bin/rojo
+          echo "$HOME/.aftman/bin" >> $GITHUB_PATH
+
+      - name: Verify Rojo installation
+        run: |
+          rojo --version
+
+      - name: Build Roblox Place
+        run: |
+          rojo build -o game.rbxl
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v3
+        with:
+          name: game-build
+          path: game.rbxl
+
+  deploy:
+    name: Deploy to Roblox
+    runs-on: ubuntu-latest
+    needs: build
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Download build artifact
+        uses: actions/download-artifact@v3
+        with:
+          name: game-build
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '18'
+
+      - name: Install deployment tools
+        run: |
+          npm install -g rbxcloud
+
+      - name: Deploy to Roblox
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          ROBLOX_UNIVERSE_ID: ${{ secrets.ROBLOX_UNIVERSE_ID }}
+          ROBLOX_PLACE_ID: ${{ secrets.ROBLOX_PLACE_ID }}
+        run: |
+          if [ -z "$ROBLOX_API_KEY" ]; then
+            echo "⚠️  ROBLOX_API_KEY not set. Skipping deployment."
+            echo "📝 To enable automatic deployment, add the following secrets to your repository:"
+            echo "   - ROBLOX_API_KEY: Your Roblox API key"
+            echo "   - ROBLOX_UNIVERSE_ID: Your game's universe ID"
+            echo "   - ROBLOX_PLACE_ID: Your game's place ID"
+            exit 0
+          fi
+
+          echo "🚀 Deploying to Roblox..."
+          rbxcloud experience publish \
+            --api-key "$ROBLOX_API_KEY" \
+            --universe-id "$ROBLOX_UNIVERSE_ID" \
+            --place-id "$ROBLOX_PLACE_ID" \
+            --file game.rbxl
+
+          echo "✅ Deployment completed successfully!"
